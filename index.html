@@ -969,8 +969,27 @@
                             }
                         }
                         
-                        // Analyze image for persistent description
-                        console.log(`🔍 Analyzing image for ${char.name}...`);
+                        // Upload image to file storage for persistence
+                        console.log(`📤 Uploading image for ${char.name} to file storage...`);
+                        let uploadedImageUrl;
+                        try {
+                            // Fetch the generated image and convert to blob
+                            const imageResponse = await fetch(imageResult.url);
+                            if (!imageResponse.ok) {
+                                throw new Error(`Failed to fetch generated image: ${imageResponse.status}`);
+                            }
+                            const imageBlob = await imageResponse.blob();
+                            
+                            // Upload to file storage
+                            uploadedImageUrl = await websim.upload(imageBlob);
+                            console.log(`✅ Image uploaded successfully for ${char.name}: ${uploadedImageUrl}`);
+                        } catch (uploadErr) {
+                            console.warn(`⚠️ Failed to upload image for ${char.name}, using original URL:`, uploadErr.message);
+                            uploadedImageUrl = imageResult.url; // Fallback to original URL
+                        }
+                        
+                        // Analyze uploaded image for persistent description
+                        console.log(`🔍 Analyzing uploaded image for ${char.name}...`);
                         const analysisCompletion = await websim.chat.completions.create({
                             messages: [
                                 {
@@ -982,7 +1001,7 @@
                                         },
                                         {
                                             type: "image_url",
-                                            image_url: { url: imageResult.url }
+                                            image_url: { url: uploadedImageUrl }
                                         }
                                     ]
                                 }
@@ -996,11 +1015,13 @@
                             description: char.description,
                             personality: char.personality,
                             voice_style: char.voice_style,
-                            image_url: imageResult.url,
+                            image_url: uploadedImageUrl,
                             persistent_description: analysisCompletion.content,
                             creation_metadata: {
                                 created_for_cutscene: true,
                                 generation_attempts: attempts,
+                                uploaded_to_storage: uploadedImageUrl !== imageResult.url,
+                                original_generation_url: imageResult.url,
                                 created_at: new Date().toISOString()
                             }
                         });
