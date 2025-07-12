@@ -230,6 +230,158 @@
             border-radius: 5px;
             margin: 10px 0;
         }
+        
+        .progress-container {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 10px;
+            padding: 20px;
+            margin: 20px 0;
+            text-align: center;
+        }
+        
+        .progress-bar {
+            width: 100%;
+            height: 20px;
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 10px;
+            overflow: hidden;
+            margin: 10px 0;
+        }
+        
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(45deg, #4a9eff, #6c5ce7);
+            transition: width 0.3s ease;
+        }
+        
+        .progress-steps {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 10px;
+            margin: 20px 0;
+        }
+        
+        .progress-step {
+            background: rgba(255, 255, 255, 0.05);
+            padding: 10px;
+            border-radius: 8px;
+            border-left: 4px solid #666;
+        }
+        
+        .progress-step.completed {
+            border-left-color: #4a9eff;
+            background: rgba(74, 158, 255, 0.1);
+        }
+        
+        .progress-step.active {
+            border-left-color: #6c5ce7;
+            background: rgba(108, 92, 231, 0.1);
+            animation: pulse 2s infinite;
+        }
+        
+        .progress-step.error {
+            border-left-color: #ff6b6b;
+            background: rgba(255, 107, 107, 0.1);
+        }
+        
+        .cutscene-progress {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: rgba(0, 0, 0, 0.8);
+            padding: 10px 15px;
+            border-radius: 8px;
+            font-size: 0.9rem;
+        }
+        
+        .detailed-card {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 10px;
+            padding: 15px;
+            margin: 10px 0;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        
+        .character-details {
+            display: flex;
+            gap: 15px;
+            align-items: center;
+        }
+        
+        .character-details img {
+            width: 80px;
+            height: 80px;
+            border-radius: 8px;
+            object-fit: cover;
+        }
+        
+        .character-info {
+            flex: 1;
+        }
+        
+        .character-traits {
+            display: flex;
+            gap: 5px;
+            margin: 5px 0;
+            flex-wrap: wrap;
+        }
+        
+        .trait-tag {
+            background: rgba(74, 158, 255, 0.2);
+            padding: 2px 8px;
+            border-radius: 12px;
+            font-size: 0.8rem;
+            color: #4a9eff;
+        }
+        
+        .retry-section {
+            margin: 20px 0;
+            text-align: center;
+        }
+        
+        .retry-btn {
+            background: linear-gradient(45deg, #ff6b6b, #ee5a24);
+            margin: 0 10px;
+        }
+        
+        .validation-errors {
+            background: rgba(255, 107, 107, 0.1);
+            border: 1px solid rgba(255, 107, 107, 0.3);
+            border-radius: 8px;
+            padding: 15px;
+            margin: 15px 0;
+        }
+        
+        .validation-errors ul {
+            margin: 10px 0;
+            padding-left: 20px;
+        }
+        
+        .audio-status {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            background: rgba(0, 0, 0, 0.8);
+            padding: 8px 12px;
+            border-radius: 6px;
+            font-size: 0.8rem;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .audio-icon {
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: #4a9eff;
+            animation: pulse 1.5s infinite;
+        }
+        
+        .audio-icon.error {
+            background: #ff6b6b;
+            animation: none;
+        }
     </style>
 </head>
 <body>
@@ -259,17 +411,24 @@
             );
             
             useEffect(() => {
-                // Parse query string
+                // Parse query string with validation
                 const urlParams = new URLSearchParams(window.location.search);
                 const params = {};
                 for (const [key, value] of urlParams) {
-                    params[key] = value;
+                    // Sanitize and validate parameters
+                    if (value && value.trim().length > 0) {
+                        params[key] = value.trim();
+                    }
                 }
                 setQueryParams(params);
                 
+                console.log('🔍 Parsed query parameters:', params);
+                
                 if (Object.keys(params).length > 0) {
+                    console.log('🎬 Entering cutscene mode');
                     setMode('cutscene');
                 } else {
+                    console.log('🏠 Entering admin dashboard mode');
                     setMode('admin');
                 }
                 
@@ -277,7 +436,16 @@
             }, []);
             
             if (isLoading) {
-                return <div className="loading">Loading...</div>;
+                return (
+                    <div className="loading">
+                        <div>
+                            <div>🔄 Initializing AI Cutscene Generator...</div>
+                            <div style={{fontSize: '1rem', marginTop: '10px', opacity: 0.7}}>
+                                Loading character library and cutscene database
+                            </div>
+                        </div>
+                    </div>
+                );
             }
             
             if (mode === 'admin') {
@@ -288,26 +456,108 @@
         }
         
         function AdminDashboard({ cutscenes, characters }) {
+            const [validationErrors, setValidationErrors] = useState([]);
+            
+            const validateAndNavigate = (queryString) => {
+                const errors = [];
+                
+                try {
+                    const url = new URL(queryString, window.location.origin);
+                    const params = new URLSearchParams(url.search);
+                    
+                    let hasValidParams = false;
+                    for (const [key, value] of params) {
+                        if (value && value.trim().length > 0) {
+                            hasValidParams = true;
+                            break;
+                        }
+                    }
+                    
+                    if (!hasValidParams) {
+                        errors.push('Query string must contain at least one non-empty parameter');
+                    }
+                    
+                    // Validate specific parameter combinations
+                    const story = params.get('story');
+                    const characters = params.get('characters');
+                    const cutscene_id = params.get('cutscene_id');
+                    
+                    if (cutscene_id && !cutscenes.find(c => c.id === cutscene_id)) {
+                        errors.push(`Cutscene ID "${cutscene_id}" not found in database`);
+                    }
+                    
+                    if (story && story.length < 10) {
+                        errors.push('Story parameter should be at least 10 characters long for better results');
+                    }
+                    
+                    if (characters) {
+                        const charList = characters.split(',').map(c => c.trim()).filter(c => c.length > 0);
+                        if (charList.length > 6) {
+                            errors.push('Too many characters specified (maximum 6 recommended for optimal viewing)');
+                        }
+                    }
+                    
+                } catch (err) {
+                    errors.push('Invalid URL format');
+                }
+                
+                setValidationErrors(errors);
+                
+                if (errors.length === 0) {
+                    console.log('✅ Validation passed, navigating to:', queryString);
+                    window.location.href = queryString;
+                } else {
+                    console.warn('❌ Validation failed:', errors);
+                }
+            };
+            
             return (
                 <div className="admin-dashboard">
                     <div className="dashboard-header">
                         <h1>AI Cutscene Generator</h1>
                         <p>Create interactive cutscenes with AI-generated characters and dialogue</p>
+                        <div style={{marginTop: '20px', opacity: 0.8}}>
+                            <strong>Database Status:</strong> {cutscenes.length} cutscenes, {characters.length} characters
+                        </div>
                     </div>
+                    
+                    {validationErrors.length > 0 && (
+                        <div className="validation-errors">
+                            <h4>❌ Validation Errors:</h4>
+                            <ul>
+                                {validationErrors.map((error, index) => (
+                                    <li key={index}>{error}</li>
+                                ))}
+                            </ul>
+                        </div>
+                    )}
                     
                     <div className="dashboard-grid">
                         <div className="dashboard-card">
-                            <h3>Recent Cutscenes</h3>
+                            <h3>📚 Recent Cutscenes ({cutscenes.length} total)</h3>
                             <div className="cutscene-list">
                                 {cutscenes.length === 0 ? (
-                                    <p>No cutscenes created yet</p>
+                                    <p>No cutscenes created yet. Try the example below to get started!</p>
                                 ) : (
                                     cutscenes.slice(0, 10).map(cutscene => (
-                                        <div key={cutscene.id} className="cutscene-item" 
-                                             onClick={() => window.location.href = `?cutscene_id=${cutscene.id}`}>
-                                            <strong>{cutscene.title || 'Untitled'}</strong>
-                                            <br />
-                                            <small>{new Date(cutscene.created_at).toLocaleDateString()}</small>
+                                        <div key={cutscene.id} className="detailed-card" 
+                                             onClick={() => validateAndNavigate(`?cutscene_id=${cutscene.id}`)}>
+                                            <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'start'}}>
+                                                <div>
+                                                    <strong>{cutscene.title || 'Untitled Cutscene'}</strong>
+                                                    <br />
+                                                    <small style={{opacity: 0.7}}>{cutscene.description || 'No description'}</small>
+                                                    <br />
+                                                    <small>
+                                                        📅 {new Date(cutscene.created_at).toLocaleDateString()} • 
+                                                        👥 {cutscene.characters?.length || 0} characters • 
+                                                        💬 {cutscene.dialogue?.length || 0} lines
+                                                    </small>
+                                                </div>
+                                                <div style={{fontSize: '0.8rem', opacity: 0.6}}>
+                                                    Click to replay
+                                                </div>
+                                            </div>
                                         </div>
                                     ))
                                 )}
@@ -315,15 +565,23 @@
                         </div>
                         
                         <div className="dashboard-card">
-                            <h3>Characters Library</h3>
+                            <h3>👥 Characters Library ({characters.length} total)</h3>
                             <div className="character-list">
                                 {characters.length === 0 ? (
-                                    <p>No characters created yet</p>
+                                    <p>No characters created yet. Characters are automatically generated when creating cutscenes.</p>
                                 ) : (
                                     characters.slice(0, 12).map(character => (
-                                        <div key={character.id} className="character-item">
-                                            <img src={character.image_url} alt={character.name} />
-                                            <div>{character.name}</div>
+                                        <div key={character.id} className="character-item"
+                                             title={`${character.name} - ${character.personality}`}>
+                                            <img src={character.image_url} alt={character.name} 
+                                                 onError={(e) => {
+                                                     e.target.style.background = '#666';
+                                                     e.target.alt = '❌';
+                                                 }} />
+                                            <div style={{fontSize: '0.9rem', fontWeight: 'bold'}}>{character.name}</div>
+                                            <div style={{fontSize: '0.7rem', opacity: 0.7}}>
+                                                {character.voice_style || 'No voice set'}
+                                            </div>
                                         </div>
                                     ))
                                 )}
@@ -331,33 +589,69 @@
                         </div>
                         
                         <div className="dashboard-card">
-                            <h3>Create Cutscene</h3>
-                            <p>Use query parameters to generate a new cutscene:</p>
-                            <br />
-                            <p><strong>Examples:</strong></p>
-                            <ul style={{paddingLeft: '20px', marginTop: '10px'}}>
-                                <li>?story=A knight meets a dragon</li>
-                                <li>?characters=warrior,mage&setting=castle</li>
-                                <li>?genre=comedy&theme=friendship</li>
-                            </ul>
-                            <br />
-                            <button className="btn" onClick={() => {
-                                const example = "?story=Two space explorers discover an ancient alien artifact";
-                                window.location.href = example;
-                            }}>
-                                Try Example
+                            <h3>🚀 Create New Cutscene</h3>
+                            <p>Use query parameters to generate a custom cutscene. Here are the supported parameters:</p>
+                            
+                            <div className="detailed-card">
+                                <h4>📖 Supported Parameters:</h4>
+                                <ul style={{paddingLeft: '20px', marginTop: '10px'}}>
+                                    <li><strong>story</strong> - Main storyline (e.g., "A detective investigates a mysterious case")</li>
+                                    <li><strong>characters</strong> - Character names/types (e.g., "detective,suspect,witness")</li>
+                                    <li><strong>setting</strong> - Where the scene takes place (e.g., "medieval castle", "space station")</li>
+                                    <li><strong>genre</strong> - Story genre (e.g., "comedy", "drama", "sci-fi", "fantasy")</li>
+                                    <li><strong>theme</strong> - Central theme (e.g., "friendship", "betrayal", "redemption")</li>
+                                    <li><strong>tone</strong> - Emotional tone (e.g., "serious", "lighthearted", "mysterious")</li>
+                                    <li><strong>cutscene_id</strong> - ID of existing cutscene to replay</li>
+                                </ul>
+                            </div>
+                            
+                            <div className="detailed-card">
+                                <h4>💡 Example URLs:</h4>
+                                <div style={{background: 'rgba(0,0,0,0.3)', padding: '10px', borderRadius: '5px', marginTop: '10px', fontSize: '0.9rem'}}>
+                                    <div style={{margin: '5px 0', cursor: 'pointer'}} 
+                                         onClick={() => validateAndNavigate("?story=Two space explorers discover an ancient alien artifact&setting=alien planet&genre=sci-fi")}>
+                                        ?story=Two space explorers discover an ancient alien artifact&setting=alien planet&genre=sci-fi
+                                    </div>
+                                    <div style={{margin: '5px 0', cursor: 'pointer'}} 
+                                         onClick={() => validateAndNavigate("?characters=knight,dragon&setting=medieval castle&theme=unlikely friendship&tone=heartwarming")}>
+                                        ?characters=knight,dragon&setting=medieval castle&theme=unlikely friendship&tone=heartwarming
+                                    </div>
+                                    <div style={{margin: '5px 0', cursor: 'pointer'}} 
+                                         onClick={() => validateAndNavigate("?story=A chef discovers their restaurant is haunted&genre=comedy&characters=chef,ghost,customer")}>
+                                        ?story=A chef discovers their restaurant is haunted&genre=comedy&characters=chef,ghost,customer
+                                    </div>
+                                </div>
+                                <small style={{opacity: 0.7}}>Click any example to try it</small>
+                            </div>
+                            
+                            <button className="btn" onClick={() => validateAndNavigate("?story=Two space explorers discover an ancient alien artifact&setting=alien planet&genre=sci-fi")}>
+                                🚀 Try Space Explorer Example
                             </button>
                         </div>
                         
                         <div className="dashboard-card">
-                            <h3>Features</h3>
+                            <h3>✨ Features & Capabilities</h3>
                             <ul style={{paddingLeft: '20px'}}>
-                                <li>AI-generated storylines</li>
-                                <li>Persistent character creation</li>
-                                <li>Voice synthesis for dialogue</li>
-                                <li>Interactive cutscene playback</li>
-                                <li>Character reuse across scenes</li>
+                                <li>🤖 <strong>AI Script Generation</strong> - Dynamic storylines based on your parameters</li>
+                                <li>🎨 <strong>Character Creation</strong> - Automatic character design and image generation</li>
+                                <li>🔄 <strong>Character Persistence</strong> - Reuse characters across multiple cutscenes</li>
+                                <li>🗣️ <strong>Voice Synthesis</strong> - Text-to-speech for all dialogue lines</li>
+                                <li>🎭 <strong>Interactive Playback</strong> - Click or press space to advance dialogue</li>
+                                <li>💾 <strong>Database Storage</strong> - All cutscenes and characters are saved</li>
+                                <li>🔗 <strong>Shareable Links</strong> - Every cutscene gets a unique URL for replaying</li>
+                                <li>📱 <strong>Responsive Design</strong> - Works on desktop and mobile devices</li>
                             </ul>
+                            
+                            <div className="detailed-card" style={{marginTop: '15px'}}>
+                                <h4>🔧 Technical Details:</h4>
+                                <ul style={{paddingLeft: '20px', fontSize: '0.9rem'}}>
+                                    <li>Characters support up to 6 per scene for optimal layout</li>
+                                    <li>Dialogue sequences typically contain 8-15 exchanges</li>
+                                    <li>Character images are generated at 2:3 aspect ratio</li>
+                                    <li>Voice synthesis supports multiple language/gender combinations</li>
+                                    <li>All data persists across browser sessions</li>
+                                </ul>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -371,24 +665,45 @@
             const [displayedText, setDisplayedText] = useState('');
             const [isTyping, setIsTyping] = useState(false);
             const [error, setError] = useState(null);
+            const [generationProgress, setGenerationProgress] = useState(0);
+            const [generationSteps, setGenerationSteps] = useState([]);
+            const [audioStatus, setAudioStatus] = useState(null);
+            const [retryCount, setRetryCount] = useState(0);
             
             useEffect(() => {
+                console.log('🎬 CutscenePlayer initialized with params:', queryParams);
+                
                 // Handle existing cutscene ID
                 if (queryParams.cutscene_id) {
+                    console.log('🔍 Looking for existing cutscene:', queryParams.cutscene_id);
                     const existingCutscene = cutscenes.find(c => c.id === queryParams.cutscene_id);
                     if (existingCutscene) {
+                        console.log('✅ Found existing cutscene:', existingCutscene.title);
                         setCurrentCutscene(existingCutscene);
+                        return;
+                    } else {
+                        console.warn('❌ Cutscene not found:', queryParams.cutscene_id);
+                        setError(`Cutscene with ID "${queryParams.cutscene_id}" was not found in the database.`);
                         return;
                     }
                 }
                 
-                // Generate new cutscene
+                // Validate parameters before generation
+                const validationErrors = validateQueryParams(queryParams);
+                if (validationErrors.length > 0) {
+                    setError(`Parameter validation failed: ${validationErrors.join(', ')}`);
+                    return;
+                }
+                
+                console.log('🚀 Starting new cutscene generation');
                 generateCutscene();
             }, [queryParams, cutscenes]);
             
             useEffect(() => {
                 if (currentCutscene && currentCutscene.dialogue && currentCutscene.dialogue[currentDialogueIndex]) {
-                    typeText(currentCutscene.dialogue[currentDialogueIndex].text);
+                    const dialogue = currentCutscene.dialogue[currentDialogueIndex];
+                    console.log(`💬 Displaying dialogue ${currentDialogueIndex + 1}/${currentCutscene.dialogue.length}:`, dialogue.character, '-', dialogue.text);
+                    typeText(dialogue.text);
                 }
             }, [currentDialogueIndex, currentCutscene]);
             
@@ -402,33 +717,112 @@
                 
                 window.addEventListener('keydown', handleKeyPress);
                 return () => window.removeEventListener('keydown', handleKeyPress);
-            }, []);
+            }, [isTyping, currentDialogueIndex, currentCutscene]);
+            
+            const validateQueryParams = (params) => {
+                const errors = [];
+                
+                // Check for empty parameters
+                const hasContent = Object.values(params).some(value => 
+                    value && typeof value === 'string' && value.trim().length > 0
+                );
+                
+                if (!hasContent) {
+                    errors.push('No valid parameters provided');
+                }
+                
+                // Validate specific parameters
+                if (params.characters) {
+                    const charCount = params.characters.split(',').filter(c => c.trim().length > 0).length;
+                    if (charCount > 6) {
+                        errors.push('Too many characters (maximum 6)');
+                    }
+                }
+                
+                if (params.story && params.story.length < 5) {
+                    errors.push('Story too short (minimum 5 characters)');
+                }
+                
+                return errors;
+            };
+            
+            const updateGenerationStep = (stepName, status, details = '') => {
+                setGenerationSteps(prev => {
+                    const newSteps = [...prev];
+                    const existingIndex = newSteps.findIndex(step => step.name === stepName);
+                    
+                    if (existingIndex >= 0) {
+                        newSteps[existingIndex] = { ...newSteps[existingIndex], status, details };
+                    } else {
+                        newSteps.push({ name: stepName, status, details });
+                    }
+                    
+                    console.log(`📊 Generation step updated: ${stepName} -> ${status}`, details);
+                    return newSteps;
+                });
+            };
             
             const generateCutscene = async () => {
                 setIsGenerating(true);
                 setError(null);
+                setGenerationProgress(0);
+                setGenerationSteps([]);
                 
                 try {
-                    // Create prompt from query parameters
+                    console.log('🎯 Starting cutscene generation process');
+                    
+                    // Step 1: Create prompt
+                    updateGenerationStep('Creating Prompt', 'active', 'Analyzing query parameters...');
+                    setGenerationProgress(10);
+                    await new Promise(resolve => setTimeout(resolve, 500)); // Brief pause for UX
+                    
                     const prompt = createPromptFromQuery(queryParams);
+                    console.log('📝 Generated prompt:', prompt);
+                    updateGenerationStep('Creating Prompt', 'completed', 'Query parameters analyzed');
+                    setGenerationProgress(20);
                     
-                    // Generate script using AI
+                    // Step 2: Generate script
+                    updateGenerationStep('Generating Script', 'active', 'AI is writing the storyline...');
                     const script = await generateScript(prompt);
+                    console.log('📖 Generated script:', script);
+                    updateGenerationStep('Generating Script', 'completed', `Created "${script.title}" with ${script.characters.length} characters`);
+                    setGenerationProgress(40);
                     
-                    // Create/get characters
+                    // Step 3: Create characters
+                    updateGenerationStep('Creating Characters', 'active', 'Generating character images...');
                     const cutsceneCharacters = await createCharacters(script.characters);
+                    console.log('👥 Created characters:', cutsceneCharacters.map(c => c.name));
+                    updateGenerationStep('Creating Characters', 'completed', `${cutsceneCharacters.length} characters ready`);
+                    setGenerationProgress(80);
                     
-                    // Save cutscene to database
+                    // Step 4: Save to database
+                    updateGenerationStep('Saving Cutscene', 'active', 'Storing in database...');
                     const cutscene = await room.collection('cutscene').create({
                         title: script.title,
                         description: script.description,
                         characters: cutsceneCharacters,
                         dialogue: script.dialogue,
-                        query_params: queryParams
+                        query_params: queryParams,
+                        generation_metadata: {
+                            created_with_retry_count: retryCount,
+                            generation_time: new Date().toISOString(),
+                            parameter_count: Object.keys(queryParams).length
+                        }
                     });
                     
+                    console.log('💾 Cutscene saved to database:', cutscene.id);
+                    updateGenerationStep('Saving Cutscene', 'completed', 'Ready to play!');
+                    setGenerationProgress(100);
+                    
+                    // Brief pause to show completion
+                    await new Promise(resolve => setTimeout(resolve, 1000));
+                    
                     setCurrentCutscene(cutscene);
+                    console.log('🎉 Cutscene generation completed successfully');
+                    
                 } catch (err) {
+                    console.error('❌ Cutscene generation failed:', err);
+                    updateGenerationStep('Generation Failed', 'error', err.message);
                     setError(err.message);
                 } finally {
                     setIsGenerating(false);
@@ -436,14 +830,14 @@
             };
             
             const createPromptFromQuery = (params) => {
-                let prompt = "Create a cutscene script with the following requirements:\n";
+                let prompt = "Create an engaging cutscene script with the following requirements:\n\n";
                 
-                if (params.story) prompt += `Story: ${params.story}\n`;
-                if (params.characters) prompt += `Characters: ${params.characters}\n`;
-                if (params.setting) prompt += `Setting: ${params.setting}\n`;
-                if (params.genre) prompt += `Genre: ${params.genre}\n`;
-                if (params.theme) prompt += `Theme: ${params.theme}\n`;
-                if (params.tone) prompt += `Tone: ${params.tone}\n`;
+                if (params.story) prompt += `📖 Main Story: ${params.story}\n`;
+                if (params.characters) prompt += `👥 Required Characters: ${params.characters}\n`;
+                if (params.setting) prompt += `🏛️ Setting/Location: ${params.setting}\n`;
+                if (params.genre) prompt += `🎭 Genre: ${params.genre}\n`;
+                if (params.theme) prompt += `💡 Theme: ${params.theme}\n`;
+                if (params.tone) prompt += `🎨 Tone: ${params.tone}\n`;
                 
                 // Add any other parameters as context
                 Object.entries(params).forEach(([key, value]) => {
@@ -452,36 +846,53 @@
                     }
                 });
                 
+                prompt += `\nAdditional Requirements:
+- Create 2-4 distinct characters maximum
+- Write 8-15 dialogue exchanges
+- Ensure characters have clear personalities and motivations
+- Include stage directions for character positioning (left/right)
+- Make dialogue natural and engaging
+- Consider voice acting when writing dialogue`;
+                
                 return prompt;
             };
             
             const generateScript = async (prompt) => {
+                console.log('🤖 Requesting AI script generation...');
+                
                 const completion = await websim.chat.completions.create({
                     messages: [
                         {
                             role: "system",
-                            content: `You are a cutscene script writer. Create an engaging script with 2-4 characters and 8-15 dialogue exchanges.
+                            content: `You are an expert cutscene script writer specializing in interactive dialogue scenes. Create compelling scripts that work well for voice acting and visual presentation.
                             
-                            Respond with JSON following this schema:
+                            IMPORTANT: Respond with valid JSON only, following this exact schema:
                             {
-                                "title": "string",
-                                "description": "string", 
+                                "title": "string - catchy title for the cutscene",
+                                "description": "string - brief description of what happens", 
                                 "characters": [
                                     {
-                                        "name": "string",
-                                        "description": "detailed physical description for image generation",
-                                        "personality": "string",
-                                        "voice_style": "string (like 'deep male voice', 'cheerful female voice', etc)"
+                                        "name": "string - character name",
+                                        "description": "string - detailed physical description for AI image generation (include clothing, colors, style, distinctive features)",
+                                        "personality": "string - character personality traits",
+                                        "voice_style": "string - voice description like 'deep male voice', 'cheerful female voice', 'gruff elderly voice', etc."
                                     }
                                 ],
                                 "dialogue": [
                                     {
-                                        "character": "character_name",
-                                        "text": "dialogue text",
-                                        "position": "left or right"
+                                        "character": "string - must match a character name exactly",
+                                        "text": "string - what the character says",
+                                        "position": "string - either 'left' or 'right' for character positioning"
                                     }
                                 ]
-                            }`
+                            }
+                            
+                            Guidelines:
+                            - Character descriptions should be detailed enough to generate consistent images
+                            - Distribute characters evenly between left and right positions
+                            - Keep individual dialogue lines under 150 characters for readability
+                            - Create natural conversation flow with clear speaker changes
+                            - Include emotional context in dialogue when appropriate`
                         },
                         {
                             role: "user",
@@ -491,26 +902,75 @@
                     json: true
                 });
                 
-                return JSON.parse(completion.content);
+                const script = JSON.parse(completion.content);
+                
+                // Validate the generated script
+                if (!script.characters || script.characters.length === 0) {
+                    throw new Error('Generated script contains no characters');
+                }
+                
+                if (!script.dialogue || script.dialogue.length === 0) {
+                    throw new Error('Generated script contains no dialogue');
+                }
+                
+                // Validate dialogue references valid characters
+                const characterNames = script.characters.map(c => c.name);
+                const invalidDialogue = script.dialogue.filter(d => !characterNames.includes(d.character));
+                if (invalidDialogue.length > 0) {
+                    throw new Error(`Dialogue references unknown characters: ${invalidDialogue.map(d => d.character).join(', ')}`);
+                }
+                
+                console.log('✅ Script validation passed');
+                return script;
             };
             
             const createCharacters = async (scriptCharacters) => {
                 const cutsceneCharacters = [];
                 
-                for (const char of scriptCharacters) {
+                for (let i = 0; i < scriptCharacters.length; i++) {
+                    const char = scriptCharacters[i];
+                    console.log(`🎨 Processing character ${i + 1}/${scriptCharacters.length}: ${char.name}`);
+                    
+                    updateGenerationStep('Creating Characters', 'active', 
+                        `Creating ${char.name} (${i + 1}/${scriptCharacters.length})...`);
+                    
                     // Check if character already exists
                     let existingChar = characters.find(c => 
-                        c.name.toLowerCase() === char.name.toLowerCase()
+                        c.name.toLowerCase().trim() === char.name.toLowerCase().trim()
                     );
                     
-                    if (!existingChar) {
-                        // Generate character image
-                        const imageResult = await websim.imageGen({
-                            prompt: `${char.description}, detailed character portrait, high quality digital art`,
-                            aspect_ratio: "2:3"
-                        });
+                    if (existingChar) {
+                        console.log(`♻️ Reusing existing character: ${char.name}`);
+                        cutsceneCharacters.push(existingChar);
+                        continue;
+                    }
+                    
+                    try {
+                        // Generate character image with retry logic
+                        let imageResult;
+                        let attempts = 0;
+                        const maxAttempts = 3;
+                        
+                        while (attempts < maxAttempts) {
+                            try {
+                                console.log(`🖼️ Generating image for ${char.name} (attempt ${attempts + 1})`);
+                                imageResult = await websim.imageGen({
+                                    prompt: `${char.description}, detailed character portrait, high quality digital art, professional illustration, clean background`,
+                                    aspect_ratio: "2:3"
+                                });
+                                break;
+                            } catch (imgErr) {
+                                attempts++;
+                                console.warn(`⚠️ Image generation attempt ${attempts} failed:`, imgErr.message);
+                                if (attempts >= maxAttempts) {
+                                    throw new Error(`Failed to generate image for ${char.name} after ${maxAttempts} attempts: ${imgErr.message}`);
+                                }
+                                await new Promise(resolve => setTimeout(resolve, 1000)); // Wait before retry
+                            }
+                        }
                         
                         // Analyze image for persistent description
+                        console.log(`🔍 Analyzing image for ${char.name}...`);
                         const analysisCompletion = await websim.chat.completions.create({
                             messages: [
                                 {
@@ -518,7 +978,7 @@
                                     content: [
                                         {
                                             type: "text",
-                                            text: "Analyze this character image and provide a detailed physical description that can be used to consistently generate the same character in future images. Focus on distinctive features, clothing, colors, and style."
+                                            text: "Analyze this character image and provide a detailed physical description that can be used to consistently generate the same character in future images. Focus on distinctive features, clothing style, colors, hair, body type, and any unique characteristics. Be specific about visual details."
                                         },
                                         {
                                             type: "image_url",
@@ -530,25 +990,46 @@
                         });
                         
                         // Save character to database
+                        console.log(`💾 Saving ${char.name} to database...`);
                         existingChar = await room.collection('character').create({
                             name: char.name,
                             description: char.description,
                             personality: char.personality,
                             voice_style: char.voice_style,
                             image_url: imageResult.url,
-                            persistent_description: analysisCompletion.content
+                            persistent_description: analysisCompletion.content,
+                            creation_metadata: {
+                                created_for_cutscene: true,
+                                generation_attempts: attempts,
+                                created_at: new Date().toISOString()
+                            }
                         });
+                        
+                        console.log(`✅ Successfully created character: ${char.name}`);
+                        
+                    } catch (charErr) {
+                        console.error(`❌ Failed to create character ${char.name}:`, charErr);
+                        // For now, skip failed characters rather than failing the entire generation
+                        updateGenerationStep('Creating Characters', 'error', 
+                            `Failed to create ${char.name}: ${charErr.message}`);
+                        continue;
                     }
                     
                     cutsceneCharacters.push(existingChar);
                 }
                 
+                if (cutsceneCharacters.length === 0) {
+                    throw new Error('Failed to create any characters for the cutscene');
+                }
+                
+                console.log(`🎉 Character creation completed: ${cutsceneCharacters.length} characters ready`);
                 return cutsceneCharacters;
             };
             
             const typeText = async (text) => {
                 setIsTyping(true);
                 setDisplayedText('');
+                setAudioStatus('🔊 Playing audio...');
                 
                 // Play TTS for current dialogue
                 if (currentCutscene && currentCutscene.dialogue[currentDialogueIndex]) {
@@ -556,14 +1037,30 @@
                     const character = currentCutscene.characters.find(c => c.name === dialogue.character);
                     if (character) {
                         try {
+                            console.log(`🔊 Playing TTS for ${character.name}: "${text}"`);
+                            const voiceType = character.voice_style && character.voice_style.toLowerCase().includes('female') ? 'en-female' : 'en-male';
                             const ttsResult = await websim.textToSpeech({
                                 text: text,
-                                voice: character.voice_style.includes('female') ? 'en-female' : 'en-male'
+                                voice: voiceType
                             });
                             const audio = new Audio(ttsResult.url);
-                            audio.play();
+                            
+                            audio.onended = () => {
+                                setAudioStatus(null);
+                                console.log('✅ Audio playback completed');
+                            };
+                            
+                            audio.onerror = () => {
+                                setAudioStatus('❌ Audio failed');
+                                console.warn('⚠️ Audio playback failed');
+                                setTimeout(() => setAudioStatus(null), 3000);
+                            };
+                            
+                            await audio.play();
                         } catch (err) {
-                            console.warn('TTS failed:', err);
+                            console.warn('⚠️ TTS failed for', character.name, ':', err.message);
+                            setAudioStatus('❌ Audio unavailable');
+                            setTimeout(() => setAudioStatus(null), 3000);
                         }
                     }
                 }
@@ -575,6 +1072,7 @@
                 }
                 
                 setIsTyping(false);
+                console.log('✅ Text typing animation completed');
             };
             
             const nextDialogue = () => {
@@ -583,25 +1081,64 @@
                     if (currentCutscene && currentCutscene.dialogue[currentDialogueIndex]) {
                         setDisplayedText(currentCutscene.dialogue[currentDialogueIndex].text);
                         setIsTyping(false);
+                        setAudioStatus(null);
+                        console.log('⏭️ Skipped typing animation');
                     }
                     return;
                 }
                 
                 if (currentDialogueIndex < currentCutscene.dialogue.length - 1) {
+                    console.log(`➡️ Advancing to dialogue ${currentDialogueIndex + 2}/${currentCutscene.dialogue.length}`);
                     setCurrentDialogueIndex(currentDialogueIndex + 1);
                 } else {
-                    // Cutscene finished
+                    console.log('🏁 Cutscene completed, returning to dashboard');
                     window.location.href = '/';
                 }
+            };
+            
+            const retryGeneration = () => {
+                console.log('🔄 Retrying cutscene generation');
+                setRetryCount(prev => prev + 1);
+                setError(null);
+                generateCutscene();
             };
             
             if (isGenerating) {
                 return (
                     <div className="loading">
-                        <div>
-                            <div>🎬 Generating your cutscene...</div>
-                            <div style={{fontSize: '1rem', marginTop: '10px', opacity: 0.7}}>
-                                Creating characters and writing dialogue
+                        <div style={{maxWidth: '600px', width: '100%'}}>
+                            <div style={{fontSize: '2rem', marginBottom: '20px'}}>
+                                🎬 Generating Your Cutscene
+                            </div>
+                            
+                            <div className="progress-container">
+                                <div className="progress-bar">
+                                    <div className="progress-fill" style={{width: `${generationProgress}%`}}></div>
+                                </div>
+                                <div style={{marginTop: '10px', fontSize: '1rem'}}>
+                                    {generationProgress}% Complete
+                                </div>
+                            </div>
+                            
+                            <div className="progress-steps">
+                                {generationSteps.map((step, index) => (
+                                    <div key={index} className={`progress-step ${step.status}`}>
+                                        <div style={{fontWeight: 'bold', marginBottom: '5px'}}>
+                                            {step.status === 'completed' && '✅ '}
+                                            {step.status === 'active' && '⏳ '}
+                                            {step.status === 'error' && '❌ '}
+                                            {step.name}
+                                        </div>
+                                        <div style={{fontSize: '0.9rem', opacity: 0.8}}>
+                                            {step.details}
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+                            
+                            <div style={{marginTop: '20px', fontSize: '0.9rem', opacity: 0.7}}>
+                                This process involves AI script generation, character creation, and image synthesis.
+                                It may take 30-60 seconds to complete.
                             </div>
                         </div>
                     </div>
@@ -611,19 +1148,56 @@
             if (error) {
                 return (
                     <div className="loading">
-                        <div className="error">
-                            <h3>Error generating cutscene:</h3>
-                            <p>{error}</p>
-                            <button className="btn" onClick={() => window.location.href = '/'}>
-                                Back to Dashboard
-                            </button>
+                        <div style={{maxWidth: '600px'}}>
+                            <div className="error">
+                                <h3>❌ Cutscene Generation Failed</h3>
+                                <p style={{margin: '15px 0'}}>{error}</p>
+                                
+                                <div style={{marginTop: '20px'}}>
+                                    <strong>Debug Information:</strong>
+                                    <div style={{background: 'rgba(0,0,0,0.3)', padding: '10px', borderRadius: '5px', marginTop: '10px', fontSize: '0.9rem'}}>
+                                        <div>Query Parameters: {JSON.stringify(queryParams, null, 2)}</div>
+                                        <div>Retry Count: {retryCount}</div>
+                                        <div>Available Characters: {characters.length}</div>
+                                        <div>Available Cutscenes: {cutscenes.length}</div>
+                                    </div>
+                                </div>
+                                
+                                <div className="retry-section">
+                                    <button className="btn retry-btn" onClick={retryGeneration}>
+                                        🔄 Retry Generation
+                                    </button>
+                                    <button className="btn" onClick={() => window.location.href = '/'} style={{marginLeft: '10px'}}>
+                                        🏠 Back to Dashboard
+                                    </button>
+                                </div>
+                                
+                                <div style={{marginTop: '20px', fontSize: '0.9rem', opacity: 0.7}}>
+                                    <strong>Troubleshooting Tips:</strong>
+                                    <ul style={{textAlign: 'left', marginTop: '10px'}}>
+                                        <li>Try simpler or shorter prompts</li>
+                                        <li>Avoid special characters in parameters</li>
+                                        <li>Check your internet connection</li>
+                                        <li>Try refreshing the page</li>
+                                    </ul>
+                                </div>
+                            </div>
                         </div>
                     </div>
                 );
             }
             
             if (!currentCutscene) {
-                return <div className="loading">Loading cutscene...</div>;
+                return (
+                    <div className="loading">
+                        <div>
+                            <div>🔄 Loading cutscene data...</div>
+                            <div style={{fontSize: '1rem', marginTop: '10px', opacity: 0.7}}>
+                                Preparing characters and dialogue
+                            </div>
+                        </div>
+                    </div>
+                );
             }
             
             const currentDialogue = currentCutscene.dialogue[currentDialogueIndex];
@@ -637,23 +1211,50 @@
                 currentCutscene.dialogue.some(d => d.character === char.name && d.position === 'right')
             );
             
+            console.log(`🎭 Rendering cutscene: ${leftCharacters.length} left, ${rightCharacters.length} right characters`);
+            
             return (
                 <div className="cutscene-player">
                     <div className="scene-area">
+                        {audioStatus && (
+                            <div className="audio-status">
+                                <div className={`audio-icon ${audioStatus.includes('❌') ? 'error' : ''}`}></div>
+                                {audioStatus}
+                            </div>
+                        )}
+                        
+                        <div className="cutscene-progress">
+                            📖 {currentDialogueIndex + 1} / {currentCutscene.dialogue.length}
+                            <br />
+                            <small style={{opacity: 0.7}}>{currentCutscene.title}</small>
+                        </div>
+                        
                         <div className="characters">
                             <div className="character-side">
                                 {leftCharacters.map(char => (
                                     <div key={char.id} 
-                                         className={`character ${speakingCharacter?.id === char.id ? 'speaking' : ''}`}>
-                                        <img src={char.image_url} alt={char.name} />
+                                         className={`character ${speakingCharacter?.id === char.id ? 'speaking' : ''}`}
+                                         title={`${char.name} - ${char.personality}`}>
+                                        <img src={char.image_url} alt={char.name} 
+                                             onError={(e) => {
+                                                 console.warn('⚠️ Failed to load character image:', char.name);
+                                                 e.target.style.background = '#666';
+                                                 e.target.alt = '❌';
+                                             }} />
                                     </div>
                                 ))}
                             </div>
                             <div className="character-side">
                                 {rightCharacters.map(char => (
                                     <div key={char.id} 
-                                         className={`character ${speakingCharacter?.id === char.id ? 'speaking' : ''}`}>
-                                        <img src={char.image_url} alt={char.name} />
+                                         className={`character ${speakingCharacter?.id === char.id ? 'speaking' : ''}`}
+                                         title={`${char.name} - ${char.personality}`}>
+                                        <img src={char.image_url} alt={char.name} 
+                                             onError={(e) => {
+                                                 console.warn('⚠️ Failed to load character image:', char.name);
+                                                 e.target.style.background = '#666';
+                                                 e.target.alt = '❌';
+                                             }} />
                                     </div>
                                 ))}
                             </div>
@@ -662,12 +1263,21 @@
                     
                     <div className="dialogue-box" onClick={nextDialogue}>
                         <div className="dialogue-content">
-                            <div className="speaker-name">{currentDialogue?.character}</div>
+                            <div className="speaker-name">
+                                {currentDialogue?.character}
+                                {speakingCharacter && (
+                                    <span style={{fontSize: '0.8rem', opacity: 0.7, marginLeft: '10px'}}>
+                                        ({speakingCharacter.voice_style})
+                                    </span>
+                                )}
+                            </div>
                             <div className="dialogue-text">{displayedText}</div>
                         </div>
                         {!isTyping && (
                             <div className="continue-prompt">
-                                Press SPACE or click to continue
+                                {currentDialogueIndex < currentCutscene.dialogue.length - 1 
+                                    ? 'Press SPACE or click to continue' 
+                                    : 'Press SPACE or click to finish'}
                             </div>
                         )}
                     </div>
@@ -680,4 +1290,3 @@
 <script defer src="https://static.cloudflareinsights.com/beacon.min.js/v8c78df7c7c0f484497ecbca7046644da1771523124516" integrity="sha512-8DS7rgIrAmghBFwoOTujcf6D9rXvH8xm8JQ1Ja01h9QX8EzXldiszufYa4IFfKdLUKTTrnSFXLDkUEOTrZQ8Qg==" data-cf-beacon='{"version":"2024.11.0","token":"4c6229722a6346bc8eb5cb0e5eae5d41","server_timing":{"name":{"cfCacheStatus":true,"cfEdge":true,"cfExtPri":true,"cfL4":true,"cfOrigin":true,"cfSpeedBrain":true},"location_startswith":null}}' crossorigin="anonymous"></script>
 </body>
 </html>
-
