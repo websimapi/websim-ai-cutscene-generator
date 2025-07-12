@@ -969,44 +969,37 @@
                             }
                         }
                         
-                        // Upload image to file storage for persistence
-                        console.log(`📤 Uploading image for ${char.name} to file storage...`);
-                        let uploadedImageUrl;
-                        try {
-                            // Fetch the generated image and convert to blob
-                            const imageResponse = await fetch(imageResult.url);
-                            if (!imageResponse.ok) {
-                                throw new Error(`Failed to fetch generated image: ${imageResponse.status}`);
-                            }
-                            const imageBlob = await imageResponse.blob();
-                            
-                            // Upload to file storage
-                            uploadedImageUrl = await websim.upload(imageBlob);
-                            console.log(`✅ Image uploaded successfully for ${char.name}: ${uploadedImageUrl}`);
-                        } catch (uploadErr) {
-                            console.warn(`⚠️ Failed to upload image for ${char.name}, using original URL:`, uploadErr.message);
-                            uploadedImageUrl = imageResult.url; // Fallback to original URL
-                        }
+                        // Analyze image for persistent description
+                        console.log(`🔍 Analyzing image for ${char.name}...`);
+                        updateGenerationStep('Creating Characters', 'active', 
+                            `Analyzing ${char.name}'s image for consistent description...`);
                         
-                        // Analyze uploaded image for persistent description
-                        console.log(`🔍 Analyzing uploaded image for ${char.name}...`);
-                        const analysisCompletion = await websim.chat.completions.create({
-                            messages: [
-                                {
-                                    role: "user",
+                        let analysisCompletion;
+                        try {
+                            analysisCompletion = await websim.chat.completions.create({
+                                messages: [{
+                                    role: 'user',
                                     content: [
-                                        {
-                                            type: "text",
-                                            text: "Analyze this character image and provide a detailed physical description that can be used to consistently generate the same character in future images. Focus on distinctive features, clothing style, colors, hair, body type, and any unique characteristics. Be specific about visual details."
+                                        { 
+                                            type: 'text', 
+                                            text: 'Analyze this character image and provide a detailed physical description that can be used to consistently generate the same character in future images. Focus on distinctive features, clothing style, colors, hair, body type, and any unique characteristics. Be specific about visual details.' 
                                         },
-                                        {
-                                            type: "image_url",
-                                            image_url: { url: uploadedImageUrl }
-                                        }
+                                        { 
+                                            type: 'image_url', 
+                                            image_url: { url: imageResult.url } 
+                                        },
                                     ]
-                                }
-                            ]
-                        });
+                                }],
+                            });
+                            
+                            console.log(`✅ AI analysis completed for ${char.name}`);
+                            console.log(`📝 Generated description: ${analysisCompletion.content.substring(0, 100)}...`);
+                            
+                        } catch (analysisErr) {
+                            console.warn(`⚠️ AI image analysis failed for ${char.name}:`, analysisErr.message);
+                            // Fallback to original description if analysis fails
+                            analysisCompletion = { content: char.description };
+                        }
                         
                         // Save character to database
                         console.log(`💾 Saving ${char.name} to database...`);
@@ -1015,13 +1008,11 @@
                             description: char.description,
                             personality: char.personality,
                             voice_style: char.voice_style,
-                            image_url: uploadedImageUrl,
+                            image_url: imageResult.url,
                             persistent_description: analysisCompletion.content,
                             creation_metadata: {
                                 created_for_cutscene: true,
                                 generation_attempts: attempts,
-                                uploaded_to_storage: uploadedImageUrl !== imageResult.url,
-                                original_generation_url: imageResult.url,
                                 created_at: new Date().toISOString()
                             }
                         });
